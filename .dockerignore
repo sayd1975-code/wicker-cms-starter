@@ -1,0 +1,21 @@
+# Paczka startowa Wicker CMS — co nie trafia do obrazu (v0.78.0).
+# Cel: mały obraz i żadnych danych z Twojej instalacji w środku.
+
+# Zależności i wyniki budowania — powstają w obrazie od zera.
+node_modules
+.next
+out
+
+# Baza i pliki instalacji — żyją w wolumenach, nie w obrazie.
+db
+secret.key
+public/uploads
+
+# Git i CI — niepotrzebne w kontenerze.
+.git
+.github
+
+# Środowisko lokalne.
+.env
+.env.local
+*.log

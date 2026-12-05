@@ -1,0 +1,24 @@
+# Wicker CMS — lokalna instancja w Dockerze (paczka startowa, v0.78.0).
+# Uruchomienie: docker compose up -d --build
+# Inicjalizacja bazy (jednorazowo): patrz ADMIN_SETUP.md, krok 4.
+services:
+  wicker:
+    build: .
+    container_name: wicker
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Instancja wewnętrzna? Odkomentuj, żeby ukryć ją przed Google:
+      # DEMO_MODE: 1
+    volumes:
+      # Baza SQLite — przetrwa aktualizacje kontenera.
+      - wicker-db:/app/db
+      # Przesłane zdjęcia — jw.
+      - wicker-uploads:/app/public/uploads
+    restart: unless-stopped
+
+volumes:
+  wicker-db:
+  wicker-uploads:
