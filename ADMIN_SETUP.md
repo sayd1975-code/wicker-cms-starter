@@ -1,9 +1,9 @@
 # Wicker CMS — czysta instancja w Dockerze (3 minuty)
 
 Ta paczka zawiera wyłącznie pliki wdrożeniowe: `Dockerfile`,
-`docker-compose.yml`, `.dockerignore`, `.env.example` i tę instrukcję.
-Zero danych testowych, zero baz w środku — stawiasz własną, czystą
-instancję Wicker CMS u siebie.
+`docker-compose.yml`, `docker-entrypoint.sh`, `.dockerignore`,
+`.env.example` i tę instrukcję. Zero danych testowych, zero baz w
+środku — stawiasz własną, czystą instancję Wicker CMS u siebie.
 
 ## Czego potrzebujesz
 
@@ -17,7 +17,8 @@ instancję Wicker CMS u siebie.
 
 2. **(Opcjonalnie) zmienne środowiskowe.** Zajrzyj do `.env.example` —
    dla instalacji wewnętrznej odkomentuj `DEMO_MODE=1`, żeby ukryć
-   serwis przed wyszukiwarkami.
+   serwis przed wyszukiwarkami; dla logowania firmowego ustaw `AUTH_MODE`
+   i dane dostawcy (OpenID Connect albo LDAP).
 
 3. **Zbuduj i uruchom:**
 
@@ -26,13 +27,16 @@ instancję Wicker CMS u siebie.
    ```
 
    Pierwszy build trwa kilka minut (instalacja zależności i budowa
-   aplikacji). Kontener nasłuchuje na porcie 3000.
+   aplikacji). Kontener nasłuchuje na porcie 3000. Entrypoint
+   (`docker-entrypoint.sh`) przed startem doprowadza bazę do
+   aktualnego schematu (`npm run db:init`) — bezpiecznie przy
+   każdej aktualizacji.
 
-4. **Zainicjuj bazę (jednorazowo).** Wolumen `wicker-db` startuje pusty,
-   więc po pierwszym uruchomieniu utwórz schemat i pierwsze konto:
+4. **Zainicjuj konto administratora (jednorazowo).** Wolumen `wicker-db`
+   startuje pusty, więc po pierwszym uruchomieniu utwórz schemat
+   i pierwsze konto administratora:
 
    ```bash
-   docker compose exec wicker npm run db:push
    docker compose exec wicker npm run db:seed
    ```
 
@@ -43,13 +47,41 @@ instancję Wicker CMS u siebie.
    `http://localhost:3000/admin/logowanie`, zaloguj się danymi
    administratora i w panelu (Konto) ustaw własne, silne hasło.
 
+## Opcjonalnie: PostgreSQL zamiast SQLite (Etap 2)
+
+Standardowe `docker compose up -d` działa na SQLite — zero zmian.
+Dla wdrożeń korporacyjnych możesz postawić bazę PostgreSQL jednym
+poleceniem:
+
+```bash
+docker compose --profile postgres up -d --build
+```
+
+Profil `postgres` dokłada kontener `postgres:17-alpine`. Odkomentuj
+`DATABASE_URL` w usłudze `wicker` (w `docker-compose.yml`), a aplikacja
+przełączy się z SQLite na postgres.js; entrypoint sam wykona migracje
+przed startem. Zgodność schematów obu silników pilnuje test
+kontraktowy w każdym `npm run verify`.
+
+## Opcjonalnie: logowanie firmowe (SSO)
+
+Wicker obsługuje OpenID Connect (Microsoft Entra ID, Keycloak) oraz
+LDAP/Active Directory — tryby `oidc`, `ldap` i `hybrid` (SSO +
+awaryjne logowanie lokalne dla administratora technicznego).
+Konfiguracja to wyłącznie zmienne środowiskowe z `.env.example`:
+`AUTH_MODE`, dane dostawcy i mapowanie grup na role panelu
+(`admin` / `redaktor` / `autor` / `obserwator`). Bez `AUTH_MODE` nic
+się nie zmienia: logowanie lokalne login + hasło. Szczegóły opisuje
+dokumentacja wdrażana razem z kopią kodu.
+
 ## Gdzie żyją Twoje dane
 
 - `wicker-db` — baza SQLite (treści, konta, sesje),
 - `wicker-uploads` — przesłane zdjęcia.
 
 Obie w wolumenach Docker: przetrwają `docker compose down`,
-rebuild i aktualizacje obrazu.
+rebuild i aktualizacje obrazu. W profilu postgres baza żyje w
+`./data/pg` na hoście.
 
 ## Aktualizacja
 
@@ -58,8 +90,8 @@ git pull            # nowa wersja kodu w Twojej kopii
 docker compose up -d --build
 ```
 
-Baza i zdjęcia zostają na miejscu; aplikacja buduje się od nowa
-na świeżym kodzie.
+Baza i zdjęcia zostają na miejscu; entrypoint przed startem
+doprowadza schemat do aktualnej wersji (`db:init` — idempotentne).
 
 ## Uwagi dla audytorów
 
@@ -67,5 +99,15 @@ na świeżym kodzie.
   ograniczyć na poziomie reverse proxy (allowlist IP/VPN).
 - Skrypty śledzące przechodzą skaner `safe-scripts.ts` i startują
   dopiero po zgodzie gościa (Consent Mode v2).
+- Polityka CSP witryny publicznej powstaje z konfiguracji serwisu:
+  własne skrypty Wickera wchodzą jako hashe `sha256` (bez
+  `'unsafe-inline'`), a domeny dostawców tylko tam, gdzie realnie
+  ich używasz. Gotowy nagłówek dostajesz w `csp-header.txt` paczki
+  eksportu (przykłady dla Nginx/Caddy/Apache w środku).
+- Multi-site: każda treść i uprawnienie należy do konkretnego serwisu —
+  panel weryfikuje rolę użytkownika per serwis, a kwerendy filtrują
+  po `siteId` (izolacja między serwisami jest w warstwie danych,
+  nie w dobrej woli interfejsu).
 - Backup to kopia wolumenu `wicker-db` (jeden plik SQLite; poza
   ruchem aplikacji użyj `VACUUM INTO` dla spójnej kopii na żywo).
+  W profilu postgres — standardowe narzędzia `pg_dump`.

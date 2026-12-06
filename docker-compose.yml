@@ -1,6 +1,7 @@
-# Wicker CMS — lokalna instancja w Dockerze (paczka startowa, v0.78.0).
-# Uruchomienie: docker compose up -d --build
-# Inicjalizacja bazy (jednorazowo): patrz ADMIN_SETUP.md, krok 4.
+# Wicker CMS — lokalna instancja w Dockerze (paczka startowa, v0.85.0).
+# Uruchomienie (SQLite, jak dotychczas): docker compose up -d --build
+# Uruchomienie z PostgreSQL (Etap 2):  docker compose --profile postgres up -d --build
+#   — dodatkowy kontener postgres:17-alpine + DATABASE_URL w aplikacji.
 services:
   wicker:
     build: .
@@ -12,11 +13,34 @@ services:
       PORT: 3000
       # Instancja wewnętrzna? Odkomentuj, żeby ukryć ją przed Google:
       # DEMO_MODE: 1
+      # Profil postgres (Etap 2) — aplikacja przełącza się na postgres.js:
+      # DATABASE_URL: postgres://wicker:wicker@postgres:5432/wicker
+      # DB_POOL_MAX: "10"
+      # DB_SSL: disable
     volumes:
-      # Baza SQLite — przetrwa aktualizacje kontenera.
+      # Baza SQLite — przetrwa aktualizacje kontenera (ignorowana w profilu postgres).
       - wicker-db:/app/db
       # Przesłane zdjęcia — jw.
       - wicker-uploads:/app/public/uploads
+    restart: unless-stopped
+
+  # Etap 2: PostgreSQL wyłącznie na żądanie (profil "postgres").
+  # Standardowe docker compose up -d NIE uruchamia tego kontenera.
+  postgres:
+    image: postgres:17-alpine
+    container_name: wicker-postgres
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: wicker
+      POSTGRES_USER: wicker
+      POSTGRES_PASSWORD: wicker
+    volumes:
+      - ./data/pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wicker -d wicker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     restart: unless-stopped
 
 volumes:

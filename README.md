@@ -10,22 +10,26 @@ Lekki system zarządzania treścią dla małych i średnich firm oraz organizacj
 
 | Plik | Rola |
 | :--- | :--- |
-| `Dockerfile` | Obraz kontenera na bazie `node:22-alpine`: pełna instalacja zależności i budowa aplikacji w obrazie, baza SQLite w wolumenie (dane przetrwają każdą aktualizację). |
-| `docker-compose.yml` | Jedna usługa `wicker`, trwałe wolumeny na dane (`wicker-db` na bazę SQLite, `wicker-uploads` na przesłane zdjęcia), polityka `restart: unless-stopped`. |
+| `Dockerfile` | Obraz kontenera na bazie `node:22-alpine`: pełna instalacja zależności i budowa aplikacji w obrazie (w tym `db:init` — pusta baza ze schematem dla czasu budowy), baza SQLite w wolumenie (dane przetrwają każdą aktualizację). |
+| `docker-compose.yml` | Jedna usługa `wicker`, trwałe wolumeny na dane (`wicker-db` na bazę SQLite, `wicker-uploads` na przesłane zdjęcia), polityka `restart: unless-stopped`; opcjonalny profil `postgres` (kontener `postgres:17-alpine` dla wdrożeń korporacyjnych). |
+| `docker-entrypoint.sh` | Skrypt startowy kontenera: przed uruchomieniem aplikacji wykonuje idempotentne `db:init` (SQLite jak dotychczas, PostgreSQL po `DATABASE_URL`), więc każda aktualizacja obrazu sama doprowadza schemat bazy do aktualnej wersji. |
 | `.dockerignore` | Lista wykluczeń gwarantująca, że do obrazu nie trafią lokalne bazy testowe, sekrety ani pliki robocze. |
-| `.env.example` | Szablon zmiennych środowiskowych z polskimi komentarzami (m.in. tryb `noindex` dla instalacji wewnętrznych i profil demonstracyjny dla działów IT). |
-| `ADMIN_SETUP.md` | Instrukcja wdrożenia krok po kroku (uruchomienie w 3 minuty), inicjowanie bazy i pierwszego konta administratora, uwagi dla audytorów (izolacja `/admin` na reverse proxy, backup przez `VACUUM INTO`). |
+| `.env.example` | Szablon zmiennych środowiskowych z polskimi komentarzami: tryb `noindex` dla instalacji wewnętrznych, profil demonstracyjny dla działów IT, logowanie firmowe SSO (OpenID Connect / LDAP / hybrid) oraz wybór silnika bazy (SQLite albo PostgreSQL przez `DATABASE_URL`). |
+| `ADMIN_SETUP.md` | Instrukcja wdrożenia krok po kroku (uruchomienie w 3 minuty), inicjowanie bazy i pierwszego konta administratora, opcjonalny profil PostgreSQL, uwagi dla audytorów (izolacja `/admin` na reverse proxy, CSP, multi-site, backup przez `VACUUM INTO`). |
 
 > **Jak przebiega właściwe wdrożenie?** Powyższe pliki stanowią szkielet środowiska uruchomieniowego. Po ustaleniu zakresu współpracy klient uruchamia system na własnym serwerze z prywatnej kopii kodu poleceniem `docker compose up -d --build`. Szczegóły opisuje plik `ADMIN_SETUP.md`.
 
 ## Architektura w pigułce
 
 - **TypeScript `strict` w całym kodzie** — włącznie z flagą `noUncheckedIndexedAccess`.
-- **Wąski stos technologiczny:** Next.js 16 (App Router) + React 19 oraz zaledwie 7 zależności produkcyjnych — tyle, ile system naprawdę potrzebuje.
-- **SQLite + Drizzle ORM:** cała treść serwisu mieści się w jednym pliku bazy, który kopiujesz razem z backupem. Zero osobnego silnika bazodanowego do utrzymania (z możliwością migracji na PostgreSQL przy wdrożeniach korporacyjnych).
+- **Wąski stos technologiczny:** Next.js 16 (App Router) + React 19 oraz zaledwie kilkanaście zależności produkcyjnych — tyle, ile system naprawdę potrzebuje.
+- **SQLite + Drizzle ORM (opcjonalnie PostgreSQL):** cała treść serwisu mieści się w jednym pliku bazy, który kopiujesz razem z backupem. Zero osobnego silnika bazodanowego do utrzymania; przy wdrożeniach korporacyjnych ta sama instalacja przełącza się na PostgreSQL jedną zmienną `DATABASE_URL` (profil `postgres` w compose), ze zgodnością schematów pilnowaną testem kontraktowym.
+- **Logowanie lokalne albo firmowe SSO:** domyślnie login + hasło (hasła hashowane `scrypt` z `node:crypto`); opcjonalnie OpenID Connect (Microsoft Entra ID, Keycloak) lub LDAP/Active Directory — z mapowaniem grup dostawcy na role panelu i automatycznym zakładaniem kont przy pierwszym logowaniu.
 - **Ścisła walidacja I/O:** schematy `Zod` sprawdzają każdą daną wejściową i wyjściową (treści, linki, ustawienia) przed zapisem oraz przy każdym odczycie z bazy.
 - **Statyczny front niemal bez JavaScriptu:** ~120 kB HTML + jeden arkusz CSS, zero wtyczek i brak bazy danych po stronie publicznej. Skrypty pojawiają się wyłącznie tam, gdzie są niezbędne (np. menu mobilne).
-- **Bezpieczeństwo warstwowe:** hasła hashowane funkcją `scrypt` (`node:crypto`), sesje `httpOnly`, deterministyczne białe listy protokołów i znaczników HTML (`safe-url`, `safe-text`, `safe-scripts`), skaner skryptów śledzących, ochrona przed SSRF oraz podpis `HMAC-SHA256` w webhooku powiadomień, a także kontrola dostępu RBAC (`admin` / `redaktor` / `autor` / `obserwator`).
+- **CSP generowana z konfiguracji:** polityka Content-Security-Policy powstaje z ustawień serwisu — własne skrypty Wickera wchodzą jako hashe `sha256` (bez `'unsafe-inline'`), a domeny zewnętrznych dostawców tylko wtedy, gdy realnie ich używasz. Gotowy nagłówek trafia do `csp-header.txt` paczki eksportu.
+- **Bezpieczeństwo warstwowe:** sesje `httpOnly`, deterministyczne białe listy protokołów i znaczników HTML (`safe-url`, `safe-text`, `safe-scripts`), skaner skryptów śledzących, ochrona przed SSRF oraz podpis `HMAC-SHA256` w webhooku powiadomień, a także kontrola dostępu RBAC (`admin` / `redaktor` / `autor` / `obserwator`).
+- **Multi-site:** jedna instalacja prowadzi wiele serwisów — treści i uprawnienia należą do konkretnego serwisu, role użytkowników ustawia się per serwis, a izolacja danych działa w warstwie kwerend (ochrona przed IDOR między serwisami).
 - **RODO od podstaw:** wbudowany moduł zgód na cookies (Google Consent Mode v2) — skrypty analityczne pozostają uśpione do czasu zgody odwiedzającego, a zewnętrzne widżety (mapy, systemy rezerwacji) ładują się dopiero po akceptacji.
 
 ## Zobacz na żywo
