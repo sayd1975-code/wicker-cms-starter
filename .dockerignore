@@ -1,1 +1,21 @@
-{"command":"cat /home/user/starter-update/.dockerignore","stdout":"# Paczka startowa Wicker CMS — co nie trafia do obrazu (v0.101.0).\n# Cel: mały obraz i żadnych danych z Twojej instalacji w środku.\n\n# Zależności i wyniki budowania — powstają w obrazie od zera.\nnode_modules\n.next\nout\n\n# Baza i pliki instalacji — żyją w wolumenach, nie w obrazie.\ndb\nsecret.key\npublic/uploads\n\n# Git i CI — niepotrzebne w kontenerze.\n.git\n.github\n\n# Środowisko lokalne.\n.env\n.env.local\n*.log\n","stderr":"","returncode":0,"was_truncated":false}
+# Paczka startowa Wicker CMS — co nie trafia do obrazu (v0.101.1).
+# Cel: mały obraz i żadnych danych z Twojej instalacji w środku.
+
+# Zależności i wyniki budowania — powstają w obrazie od zera.
+node_modules
+.next
+out
+
+# Baza i pliki instalacji — żyją w wolumenach, nie w obrazie.
+db
+secret.key
+public/uploads
+
+# Git i CI — niepotrzebne w kontenerze.
+.git
+.github
+
+# Środowisko lokalne.
+.env
+.env.local
+*.log

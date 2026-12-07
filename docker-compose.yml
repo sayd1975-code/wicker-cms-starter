@@ -1,1 +1,65 @@
-{"command":"cat /home/user/starter-update/docker-compose.yml","stdout":"# Wicker CMS — lokalna instancja w Dockerze (paczka startowa, v0.101.0).\n# Uruchomienie (SQLite, jak dotychczas): docker compose up -d --build\n# Uruchomienie z PostgreSQL (Etap 2):  docker compose --profile postgres up -d --build\n#   — dodatkowy kontener postgres:17-alpine + DATABASE_URL w aplikacji.\n#\n# Port jest publikowany WYŁĄCZNIE na localhost hosta\n# (127.0.0.1:3000:3000). Do internetu stronę wystawia Twój reverse\n# proxy (Caddy/Nginx z HTTPS) — kontener sam z siebie nie jest\n# osiągalny z zewnątrz. Lokalnie na własnym komputerze nic się nie\n# zmienia: http://localhost:3000 działa jak dotychczas.\nservices:\n  wicker:\n    build: .\n    container_name: wicker\n    ports:\n      - \"127.0.0.1:3000:3000\"\n    environment:\n      NODE_ENV: production\n      PORT: 3000\n      # Własne hasło pierwszego administratora: db:seed użyje go\n      # zamiast losowego (minimum 8 znaków). Bez tej zmiennej seed\n      # wygeneruje silne losowe hasło i wypisze je w terminalu.\n      # WICKER_ADMIN_PASSWORD: \"\"\n      # Instancja wewnętrzna? Odkomentuj, żeby ukryć ją przed Google:\n      # DEMO_MODE: 1\n      # Logowanie biometryczne (passkeys) — ustaw, gdy instalacja żyje\n      # pod kilkoma domenami albo proxy nie przekazuje nagłówków:\n      # WEBAUTHN_RP_ID: panel.firma.pl\n      # WEBAUTHN_ORIGIN: https://panel.firma.pl\n      # Profil postgres (Etap 2) — aplikacja przełącza się na postgres.js:\n      # DATABASE_URL: postgres://wicker:${POSTGRES_PASSWORD}@postgres:5432/wicker\n      # (hasło ze znakami specjalnymi wymaga kodowania URL-encode)\n      # DB_POOL_MAX: \"10\"\n      # DB_SSL: disable\n    volumes:\n      # Baza SQLite — przetrwa aktualizacje kontenera (ignorowana w profilu postgres).\n      - wicker-db:/app/db\n      # Przesłane zdjęcia — jw.\n      - wicker-uploads:/app/public/uploads\n    restart: unless-stopped\n\n  # Etap 2: PostgreSQL wyłącznie na żądanie (profil \"postgres\").\n  # Standardowe docker compose up -d NIE uruchamia tego kontenera.\n  postgres:\n    image: postgres:17-alpine\n    container_name: wicker-postgres\n    profiles: [\"postgres\"]\n    environment:\n      POSTGRES_DB: wicker\n      POSTGRES_USER: wicker\n      # Własne silne hasło z .env — compose odmówi uruchomienia\n      # bez niego (żadnych domyślnych haseł w przykładzie).\n      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ustaw POSTGRES_PASSWORD w .env}\n    volumes:\n      - ./data/pg:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD-SHELL\", \"pg_isready -U wicker -d wicker\"]\n      interval: 5s\n      timeout: 5s\n      retries: 10\n    restart: unless-stopped\n\nvolumes:\n  wicker-db:\n  wicker-uploads:\n","stderr":"","returncode":0,"was_truncated":false}
+# Wicker CMS — lokalna instancja w Dockerze (paczka startowa, v0.101.1).
+# Uruchomienie (SQLite, jak dotychczas): docker compose up -d --build
+# Uruchomienie z PostgreSQL (Etap 2):  docker compose --profile postgres up -d --build
+#   — dodatkowy kontener postgres:17-alpine + DATABASE_URL w aplikacji.
+#
+# Port jest publikowany WYŁĄCZNIE na localhost hosta
+# (127.0.0.1:3000:3000). Do internetu stronę wystawia Twój reverse
+# proxy (Caddy/Nginx z HTTPS) — kontener sam z siebie nie jest
+# osiągalny z zewnątrz. Lokalnie na własnym komputerze nic się nie
+# zmienia: http://localhost:3000 działa jak dotychczas.
+services:
+  wicker:
+    build: .
+    container_name: wicker
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Własne hasło pierwszego administratora: db:seed użyje go
+      # zamiast losowego (minimum 8 znaków). Bez tej zmiennej seed
+      # wygeneruje silne losowe hasło i wypisze je w terminalu.
+      # WICKER_ADMIN_PASSWORD: ""
+      # Instancja wewnętrzna? Odkomentuj, żeby ukryć ją przed Google:
+      # DEMO_MODE: 1
+      # Logowanie biometryczne (passkeys) — ustaw, gdy instalacja żyje
+      # pod kilkoma domenami albo proxy nie przekazuje nagłówków:
+      # WEBAUTHN_RP_ID: panel.firma.pl
+      # WEBAUTHN_ORIGIN: https://panel.firma.pl
+      # Profil postgres (Etap 2) — aplikacja przełącza się na postgres.js:
+      # DATABASE_URL: postgres://wicker:${POSTGRES_PASSWORD}@postgres:5432/wicker
+      # (hasło ze znakami specjalnymi wymaga kodowania URL-encode)
+      # DB_POOL_MAX: "10"
+      # DB_SSL: disable
+    volumes:
+      # Baza SQLite — przetrwa aktualizacje kontenera (ignorowana w profilu postgres).
+      - wicker-db:/app/db
+      # Przesłane zdjęcia — jw.
+      - wicker-uploads:/app/public/uploads
+    restart: unless-stopped
+
+  # Etap 2: PostgreSQL wyłącznie na żądanie (profil "postgres").
+  # Standardowe docker compose up -d NIE uruchamia tego kontenera.
+  postgres:
+    image: postgres:17-alpine
+    container_name: wicker-postgres
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_DB: wicker
+      POSTGRES_USER: wicker
+      # Własne silne hasło z .env — compose odmówi uruchomienia
+      # bez niego (żadnych domyślnych haseł w przykładzie).
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ustaw POSTGRES_PASSWORD w .env}
+    volumes:
+      - ./data/pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wicker -d wicker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  wicker-db:
+  wicker-uploads:
