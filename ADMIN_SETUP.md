@@ -84,6 +84,29 @@ Konfiguracja to wyłącznie zmienne środowiskowe z `.env.example`:
 się nie zmienia: logowanie lokalne login + hasło. Szczegóły opisuje
 dokumentacja wdrażana razem z kopią kodu.
 
+## Integracje i automatyzacja: REST API i serwer MCP
+
+Wicker można obsługiwać programowo — z integracji firmowych, skryptów
+albo agentów AI. Wszystko kręci się wokół jednego pojęcia: klucza API
+z zakresami, który tworzysz w panelu (Ustawienia → API).
+
+- **Klucz dostaje tylko te zakresy, które nadasz** (odczyt treści, media,
+  publikacja, wygląd/motywy) — klucz do odczytu nie zmieni ani litery,
+  klucz do treści nie przemaluje wyglądu serwisu.
+- **REST API**: trasy `/-/api/v1` pokrywają odczyt i zapis stron, wpisów
+  i mediów (nagłówek `Authorization: Bearer <klucz>`). Pełna, interaktywna
+  dokumentacja z przykładami, kodami błędów i limitami żyje w Twojej
+  instalacji pod adresem `/api-docs`.
+- **Serwer MCP** (protokół dla agentów AI): czternaście narzędzi po HTTP
+  pod `/-/mcp` (ten sam klucz i zakresy) — agent może przeczytać treści,
+  napisać szkic, złożyć elementy strony, opublikować, wgrać zdjęcia,
+  przeszukać serwis i zmienić wygląd. Zmiany motywu pilnuje wbudowana
+  walidacja kontrastu WCAG, a każdy zapis zostawia migawkę w historii
+  wyglądu. Do pracy lokalnej wariant stdio: `npm run mcp:stdio`.
+- **Limity i bezpieczeństwo wspólne z panelem**: klucze API dzielą
+  limity z resztą systemu, w każdej chwili da się je unieważnić
+  w panelu, a webhooki powiadomień podpisuje HMAC-SHA256.
+
 ## Gdzie żyją Twoje dane
 
 - `wicker-db` — baza SQLite (treści, konta, sesje),
